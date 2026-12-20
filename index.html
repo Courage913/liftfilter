@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="./manifest.json" />
   <meta name="description" content="A free, local-only workout filter, split generator, and gym logger. Hide movements you prefer to avoid and swap exercises on the fly." />
   <title>LiftFilter — Movement-First Workout Builder</title>
   <style>
@@ -636,5 +637,14 @@
       if (state.routine) renderRoutine();
     })();
   </script>
+    </script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+  </script>
+</body>
+</html>
+
 </body>
 </html>
