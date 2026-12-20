@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="description" content="A free, local-only workout filter, split generator, and gym logger. Hide movements you prefer to avoid and swap exercises on the fly." />
+  <title>LiftFilter — Movement-First Workout Builder</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #131c31;
+      --card-2: #1a2642;
+      --border: #263554;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --success: #34d399;
+      --warn: #fbbf24;
+      --danger: #f87171;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding-bottom: 84px;
+    }
+    .container { max-width: 760px; margin: 0 auto; padding: 16px; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 0 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+    .brand h1 { margin: 0; font-size: 1.35rem; letter-spacing: -0.02em; }
+    .brand span { color: var(--accent); }
+    .brand p { margin: 2px 0 0; font-size: 0.82rem; color: var(--muted); }
+    .badge {
+      font-size: 0.72rem;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      white-space: nowrap;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .card h2 { margin: 0 0 10px; font-size: 1.05rem; }
+    .sub { font-size: 0.84rem; color: var(--muted); margin: 0 0 12px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .chip.active {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: var(--accent);
+      color: #e0f2fe;
+      font-weight: 600;
+    }
+    .chip.exclude.active {
+      background: rgba(248, 113, 113, 0.16);
+      border-color: var(--danger);
+      color: #fee2e2;
+    }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .btn {
+      appearance: none;
+      border: none;
+      background: var(--accent);
+      color: #082f49;
+      font-weight: 700;
+      padding: 11px 16px;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-secondary {
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      font-weight: 600;
+    }
+    .btn-sm { padding: 7px 11px; font-size: 0.8rem; border-radius: 8px; }
+    .day-tabs {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 12px;
+    }
+    .day-tab {
+      flex: 0 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .day-tab.active {
+      background: var(--accent);
+      color: #082f49;
+      border-color: var(--accent);
+    }
+    .exercise-item {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px;
+      margin-bottom: 10px;
+    }
+    .exercise-item.done { border-color: rgba(52, 211, 153, 0.55); opacity: 0.9; }
+    .ex-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .ex-title { font-weight: 700; font-size: 0.98rem; margin: 0; }
+    .ex-meta { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+    .ex-inputs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .field label { display: block; font-size: 0.72rem; color: var(--muted); margin-bottom: 3px; }
+    .field input, .field select {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      font-size: 0.88rem;
+    }
+    .progress-wrap {
+      background: var(--bg);
+      border-radius: 999px;
+      height: 8px;
+      overflow: hidden;
+      margin: 10px 0 4px;
+    }
+    .progress-bar { height: 100%; background: var(--success); transition: width 0.2s ease; }
+    .small-note { font-size: 0.78rem; color: var(--muted); }
+    .video-link {
+      font-size: 0.78rem;
+      color: var(--accent);
+      text-decoration: none;
+    }
+    .hidden { display: none !important; }
+
+    /* One-Tap Assumption of Risk Gate */
+    .gate-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(11, 17, 32, 0.96);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 999;
+    }
+    .gate-card {
+      max-width: 520px;
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    }
+    .gate-card h2 { margin: 0 0 10px; font-size: 1.25rem; }
+    .gate-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 0.85rem;
+      color: #cbd5e1;
+      margin-bottom: 14px;
+    }
+    .gate-check {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 0.88rem;
+      margin-bottom: 16px;
+      cursor: pointer;
+    }
+    .gate-check input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--accent); flex-shrink: 0; }
+    footer {
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 24px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ONE-TAP ASSUMPTION OF RISK DISCLAIMER GATE -->
+  <div id="disclaimerGate" class="gate-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="gateTitle">
+    <div class="gate-card">
+      <h2 id="gateTitle">Before You Use LiftFilter</h2>
+      <div class="gate-box">
+        <p style="margin:0 0 8px;"><strong>Informational Tool Only:</strong> LiftFilter is a general-purpose exercise filter and workout log. It is <strong>not</strong> a medical device, physical therapy service, or personal training prescription.</p>
+        <p style="margin:0 0 8px;"><strong>You Set the Rules:</strong> You choose which movement patterns and equipment to include or hide. Always follow guidance from a qualified healthcare professional regarding your body and health.</p>
+        <p style="margin:0;"><strong>Local Privacy:</strong> All preferences and workout logs are stored locally in your browser on this device. No health data is sent to any server.</p>
+      </div>
+      <label class="gate-check">
+        <input type="checkbox" id="acceptDisclaimerCheck" />
+        <span>I understand this is an informational fitness filter and logging tool, not medical or professional advice, and I assume responsibility for choosing appropriate exercises and weights.</span>
+      </label>
+      <button id="enterAppBtn" class="btn" style="width:100%;" disabled>Accept &amp; Open LiftFilter</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>Lift<span>Filter</span></h1>
+        <p>Movement-preference workout builder &amp; local gym log</p>
+      </div>
+      <div class="badge">Local-Only • $0 Data Sent</div>
+    </header>
+
+    <!-- STEP 1: PREFERENCES -->
+    <section class="card">
+      <h2>1. Weekly Split Layout</h2>
+      <p class="sub">Pick how you want to structure your 5-day week.</p>
+      <div id="splitChips" class="chips">
+        <button class="chip" data-split="4+1">4 + 1 Split (4 Lift + 1 Cardio/Mobility)</button>
+        <button class="chip" data-split="3+2">3 + 2 Split (3 Lift + 2 Cardio/Mobility)</button>
+        <button class="chip" data-split="5+cool">5 + Daily Cooldown (5 Lift + Cardio Finish)</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>2. Movement Patterns to Hide</h2>
+      <p class="sub">Select movements you prefer to exclude from your routine and live swaps.</p>
+      <div id="excludeChips" class="chips"></div>
+    </section>
+
+    <section class="card">
+      <h2>3. Equipment Available</h2>
+      <p class="sub">Toggle the equipment you have access to today.</p>
+      <div id="equipChips" class="chips"></div>
+      <div class="row" style="margin-top:14px;">
+        <button id="generateBtn" class="btn">Generate Routine</button>
+        <button id="exportBtn" class="btn btn-secondary">Export Log (JSON)</button>
+        <button id="resetGateBtn" class="btn btn-secondary btn-sm">View Disclaimer</button>
+      </div>
+    </section>
+
+    <!-- STEP 2: ACTIVE WORKOUT -->
+    <section id="workoutSection" class="card hidden">
+      <div class="row" style="justify-content:space-between; align-items:center;">
+        <h2 style="margin:0;">Your Filtered Routine</h2>
+        <span id="blockedCount" class="small-note"></span>
+      </div>
+      <div class="progress-wrap"><div id="progressBar" class="progress-bar" style="width:0%"></div></div>
+      <p id="progressText" class="small-note" style="margin:0 0 12px;">0 of 0 exercises completed today</p>
+
+      <div id="dayTabs" class="day-tabs"></div>
+      <div id="exerciseList"></div>
+    </section>
+
+    <footer>
+      LiftFilter is an informational exercise filter and personal workout logger — not medical advice or physical therapy. Stop any movement that causes pain and consult a qualified professional. Data stays strictly on your device.
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = "liftfilter_state_v1";
+
+      const EXCLUSIONS = [
+        { id: "overhead", label: "No Overhead Pressing" },
+        { id: "barbell_bench", label: "No Straight-Bar Bench" },
+        { id: "dip", label: "No Dips" },
+        { id: "back_squat", label: "No Back Squats" },
+        { id: "neck_load", label: "No Neck-Loaded Moves" },
+        { id: "pull_up", label: "No Pull-Ups" },
+        { id: "hip_thrust_machine", label: "No Hip Thrust Machine" },
+        { id: "press_machine", label: "No Chest/Leg Press Machine" }
+      ];
+
+      const EQUIPMENT = [
+        { id: "dumbbell", label: "Dumbbells" },
+        { id: "cable", label: "Cables" },
+        { id: "machine", label: "Selectorized Machines" },
+        { id: "cardio", label: "Treadmill / Elliptical" },
+        { id: "bodyweight", label: "Bodyweight / Bench" }
+      ];
+
+      const EXERCISES = [
+        // Push / Chest
+        { id: "db_flat_bench", name: "Dumbbell Flat Bench Press", slot: "push", eq: "dumbbell", tags: [], sets: "3 × 8–10", tip: "Keep wrists neutral and elbows tucked ~45 degrees." },
+        { id: "db_incline_press", name: "Low-Incline Dumbbell Press", slot: "push", eq: "dumbbell", tags: [], sets: "3 × 10–12", tip: "Set bench to 15–30° for smooth shoulder tracking." },
+        { id: "cable_chest_press", name: "Standing Cable Chest Press", slot: "push", eq: "cable", tags: [], sets: "3 × 10–12", tip: "Stagger your stance and keep your ribs down." },
+        { id: "cable_chest_fly", name: "Low-to-Mid Cable Fly", slot: "push", eq: "cable", tags: [], sets: "3 × 12–15", tip: "Control the stretch; stop before shoulder strain." },
+        { id: "bb_bench", name: "Barbell Flat Bench Press", slot: "push", eq: "bodyweight", tags: ["barbell_bench"], sets: "3 × 6–8", tip: "Drive feet into the floor and lower with control." },
+        { id: "dips", name: "Parallel Bar Dips", slot: "push", eq: "bodyweight", tags: ["dip"], sets: "3 × 8–10", tip: "Keep shoulders packed down and away from ears." },
+        { id: "machine_chest_press", name: "Seated Chest Press Machine", slot: "push", eq: "machine", tags: ["press_machine"], sets: "3 × 10–12", tip: "Align handles with mid-chest." },
+        { id: "ohp_db", name: "Seated Dumbbell Overhead Press", slot: "push", eq: "dumbbell", tags: ["overhead"], sets: "3 × 8–10", tip: "Press slightly in front of the head." },
+
+        // Pull / Back
+        { id: "chest_supp_row", name: "Chest-Supported Dumbbell Row", slot: "pull", eq: "dumbbell", tags: [], sets: "3 × 10–12", tip: "Drive elbows toward hips; zero lower-back momentum." },
+        { id: "cable_row", name: "Seated Cable Row (Neutral Grip)", slot: "pull", eq: "cable", tags: [], sets: "3 × 10–12", tip: "Pause briefly at the torso and control the return." },
+        { id: "single_arm_cable_row", name: "Single-Arm Half-Kneeling Cable Row", slot: "pull", eq: "cable", tags: [], sets: "3 × 10/side", tip: "Resist torso rotation throughout the pull." },
+        { id: "cable_pulldown", name: "Neutral-Grip Lat Pulldown", slot: "pull", eq: "cable", tags: ["overhead"], sets: "3 × 10–12", tip: "Pull elbows down rather than leaning far back." },
+        { id: "straight_arm_pd", name: "Straight-Arm Cable Pulldown", slot: "pull", eq: "cable", tags: [], sets: "3 × 12–15", tip: "Keep a soft elbow bend and sweep to your thighs." },
+        { id: "pull_ups", name: "Bodyweight Pull-Ups", slot: "pull", eq: "bodyweight", tags: ["pull_up", "overhead"], sets: "3 × AMRAP", tip: "Start from a dead hang and control the descent." },
+
+        // Shoulders & Arms
+        { id: "cable_face_pull", name: "Rope Cable Face Pull", slot: "accessory", eq: "cable", tags: [], sets: "3 × 12–15", tip: "Pull toward eye level with thumbs rotating back." },
+        { id: "db_lateral_raise", name: "Dumbbell Lateral Raise (Scapular Plane)", slot: "accessory", eq: "dumbbell", tags: [], sets: "3 × 12–15", tip: "Raise slightly forward (~20–30°) to shoulder height." },
+        { id: "cable_tricep_push", name: "Rope Triceps Pushdown", slot: "accessory", eq: "cable", tags: [], sets: "3 × 12–15", tip: "Pin elbows at your sides and flare the rope gently." },
+        { id: "db_hammer_curl", name: "Dumbbell Hammer Curl", slot: "accessory", eq: "dumbbell", tags: [], sets: "3 × 10–12", tip: "Keep elbows quiet and lower slowly." },
+        { id: "cable_curl", name: "Straight-Bar Cable Curl", slot: "accessory", eq: "cable", tags: [], sets: "3 × 10–12", tip: "Maintain constant cable tension at the bottom." },
+
+        // Legs
+        { id: "goblet_squat", name: "Dumbbell Goblet Squat", slot: "legs", eq: "dumbbell", tags: [], sets: "3 × 10–12", tip: "Hold dumbbell close to chest; squat to comfortable depth." },
+        { id: "db_rdl", name: "Dumbbell Romanian Deadlift", slot: "legs", eq: "dumbbell", tags: [], sets: "3 × 10–12", tip: "Hinge hips back keeping dumbbells hugging your legs." },
+        { id: "leg_ext", name: "Seated Leg Extension Machine", slot: "legs", eq: "machine", tags: [], sets: "3 × 12–15", tip: "Squeeze quads at the top with a smooth 2-sec lower." },
+        { id: "leg_curl", name: "Seated or Lying Leg Curl Machine", slot: "legs", eq: "machine", tags: [], sets: "3 × 12–15", tip: "Keep hips planted and pause at full contraction." },
+        { id: "cable_pull_through", name: "Cable Pull-Through", slot: "legs", eq: "cable", tags: [], sets: "3 × 12–15", tip: "Drive through heels and squeeze glutes at lockout." },
+        { id: "back_squat", name: "Barbell Back Squat", slot: "legs", eq: "bodyweight", tags: ["back_squat", "neck_load"], sets: "3 × 6–8", tip: "Brace core firmly before descending." },
+        { id: "leg_press", name: "Machine Leg Press", slot: "legs", eq: "machine", tags: ["press_machine"], sets: "3 × 10–12", tip: "Avoid locking knees out aggressively." },
+        { id: "hip_thrust_mach", name: "Hip Thrust Machine", slot: "legs", eq: "machine", tags: ["hip_thrust_machine"], sets: "3 × 10–12", tip: "Tuck chin gently and pause at the top." },
+
+        // Cardio & Mobility
+        { id: "treadmill_walk", name: "Incline Treadmill Brisk Walk", slot: "cardio", eq: "cardio", tags: [], sets: "20–30 min", tip: "Moderate conversational pace (Zone 2); adjust incline as comfortable." },
+        { id: "elliptical", name: "Low-Impact Elliptical Cruise", slot: "cardio", eq: "cardio", tags: [], sets: "20–30 min", tip: "Smooth stride with light resistance." },
+        { id: "chair_thoracic", name: "Seated Thoracic Twist & Openers", slot: "mobility", eq: "bodyweight", tags: [], sets: "2 × 8/side", tip: "Rotate gently through upper back without forcing range." },
+        { id: "standing_hip_hinge", name: "Standing Hip Opener & Calf Stretch", slot: "mobility", eq: "bodyweight", tags: [], sets: "2 × 45 sec/side", tip: "Use a wall or bench for easy balance support." }
+      ];
+
+      const SPLIT_TEMPLATES = {
+        "4+1": [
+          { name: "Day 1: Upper Push & Pull", slots: ["push", "pull", "push", "accessory", "mobility"] },
+          { name: "Day 2: Lower Body", slots: ["legs", "legs", "legs", "mobility"] },
+          { name: "Day 3: Active Recovery", slots: ["cardio", "mobility", "mobility"] },
+          { name: "Day 4: Upper Density", slots: ["pull", "push", "accessory", "accessory", "mobility"] },
+          { name: "Day 5: Lower & Core", slots: ["legs", "legs", "cardio"] }
+        ],
+        "3+2": [
+          { name: "Day 1: Full Body A", slots: ["push", "pull", "legs", "accessory"] },
+          { name: "Day 2: Cardio & Mobility", slots: ["cardio", "mobility", "mobility"] },
+          { name: "Day 3: Full Body B", slots: ["pull", "push", "legs", "accessory"] },
+          { name: "Day 4: Cardio & Mobility", slots: ["cardio", "mobility", "mobility"] },
+          { name: "Day 5: Full Body C", slots: ["legs", "push", "pull", "accessory"] }
+        ],
+        "5+cool": [
+          { name: "Day 1: Push + Cooldown", slots: ["push", "push", "accessory", "cardio"] },
+          { name: "Day 2: Pull + Cooldown", slots: ["pull", "pull", "accessory", "cardio"] },
+          { name: "Day 3: Legs + Cooldown", slots: ["legs", "legs", "legs", "cardio"] },
+          { name: "Day 4: Upper Mix + Cooldown", slots: ["push", "pull", "accessory", "cardio"] },
+          { name: "Day 5: Lower & Arms + Cooldown", slots: ["legs", "accessory", "accessory", "cardio"] }
+        ]
+      };
+
+      const defaultState = {
+        acceptedDisclaimer: false,
+        split: "4+1",
+        excluded: ["overhead", "barbell_bench", "dip", "back_squat", "neck_load", "pull_up", "hip_thrust_machine", "press_machine"],
+        equipment: ["dumbbell", "cable", "machine", "cardio", "bodyweight"],
+        activeDay: 0,
+        routine: null,
+        logs: {}
+      };
+
+      let state = loadState();
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          return raw ? { ...defaultState, ...JSON.parse(raw) } : { ...defaultState };
+        } catch (e) {
+          return { ...defaultState };
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          // Safe fallback if storage is blocked
+        }
+      }
+
+      function getAllowedExercises(slot) {
+        return EXERCISES.filter(ex => {
+          if (slot && ex.slot !== slot) return false;
+          if (!state.equipment.includes(ex.eq)) return false;
+          if (ex.tags.some(t => state.excluded.includes(t))) return false;
+          return true;
+        });
+      }
+
+      function generateRoutine() {
+        const template = SPLIT_TEMPLATES[state.split] || SPLIT_TEMPLATES["4+1"];
+        state.routine = template.map(day => {
+          const usedIds = new Set();
+          const items = day.slots.map(slot => {
+            const pool = getAllowedExercises(slot);
+            const pick = pool.find(p => !usedIds.has(p.id)) || pool[0] || null;
+            if (pick) usedIds.add(pick.id);
+            return pick ? { ...pick } : { id: "none_" + Math.random(), name: `No matching ${slot} move (adjust filters)`, slot, eq: "-", sets: "-", tip: "Enable more equipment or relax a movement filter." };
+          });
+          return { name: day.name, items };
+        });
+        state.activeDay = 0;
+        saveState();
+        renderRoutine();
+      }
+
+      function swapExercise(dayIdx, itemIdx) {
+        const current = state.routine[dayIdx].items[itemIdx];
+        const pool = getAllowedExercises(current.slot);
+        if (pool.length <= 1) {
+          alert("No other alternatives match your current movement and equipment filters.");
+          return;
+        }
+        const curPos = pool.findIndex(p => p.id === current.id);
+        const next = pool[(curPos + 1) % pool.length];
+        state.routine[dayIdx].items[itemIdx] = { ...next };
+        saveState();
+        renderRoutine();
+      }
+
+      function renderChips() {
+        document.querySelectorAll("#splitChips .chip").forEach(btn => {
+          btn.classList.toggle("active", btn.dataset.split === state.split);
+        });
+
+        const exWrap = document.getElementById("excludeChips");
+        exWrap.innerHTML = EXCLUSIONS.map(x => `
+          <button class="chip exclude ${state.excluded.includes(x.id) ? "active" : ""}" data-exclude="${x.id}">
+            ${x.label}
+          </button>
+        `).join("");
+
+        const eqWrap = document.getElementById("equipChips");
+        eqWrap.innerHTML = EQUIPMENT.map(x => `
+          <button class="chip ${state.equipment.includes(x.id) ? "active" : ""}" data-equip="${x.id}">
+            ${x.label}
+          </button>
+        `).join("");
+      }
+
+      function renderRoutine() {
+        const sec = document.getElementById("workoutSection");
+        if (!state.routine) {
+          sec.classList.add("hidden");
+          return;
+        }
+        sec.classList.remove("hidden");
+
+        const totalBlocked = EXERCISES.filter(ex => ex.tags.some(t => state.excluded.includes(t))).length;
+        document.getElementById("blockedCount").textContent = `${totalBlocked} movements hidden by your filters`;
+
+        const tabs = document.getElementById("dayTabs");
+        tabs.innerHTML = state.routine.map((d, i) => `
+          <button class="day-tab ${i === state.activeDay ? "active" : ""}" data-day="${i}">${d.name}</button>
+        `).join("");
+
+        const day = state.routine[state.activeDay];
+        const list = document.getElementById("exerciseList");
+        let doneCount = 0;
+
+        list.innerHTML = day.items.map((ex, idx) => {
+          const logKey = `${state.activeDay}_${idx}_${ex.id}`;
+          const log = state.logs[logKey] || { weight: "", reps: "", comfort: "4", done: false };
+          if (log.done) doneCount++;
+          const ytQuery = encodeURIComponent(ex.name + " proper form");
+
+          return `
+            <div class="exercise-item ${log.done ? "done" : ""}">
+              <div class="ex-head">
+                <div>
+                  <p class="ex-title">${ex.name}</p>
+                  <div class="ex-meta">${ex.sets} • ${ex.eq.toUpperCase()} • ${ex.slot}</div>
+                </div>
+                <div class="row" style="gap:6px;">
+                  <button class="btn btn-secondary btn-sm" data-swap="${idx}">Swap</button>
+                  <button class="btn ${log.done ? "btn-secondary" : ""} btn-sm" data-done="${logKey}">
+                    ${log.done ? "✓ Done" : "Check Off"}
+                  </button>
+                </div>
+              </div>
+              <p class="small-note" style="margin:6px 0 4px;">${ex.tip} — <a class="video-link" href="https://www.youtube.com/results?search_query=${ytQuery}" target="_blank" rel="noopener noreferrer">Form video ↗</a></p>
+              <div class="ex-inputs">
+                <div class="field">
+                  <label>Weight / Speed</label>
+                  <input type="text" placeholder="e.g. 40 lb" value="${log.weight}" data-log="${logKey}" data-field="weight" />
+                </div>
+                <div class="field">
+                  <label>Reps / Time</label>
+                  <input type="text" placeholder="e.g. 3×10" value="${log.reps}" data-log="${logKey}" data-field="reps" />
+                </div>
+                <div class="field">
+                  <label>Comfort (1–5)</label>
+                  <select data-log="${logKey}" data-field="comfort">
+                    ${[5,4,3,2,1].map(n => `<option value="${n}" ${String(log.comfort) === String(n) ? "selected" : ""}>${n} / 5</option>`).join("")}
+                  </select>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        const pct = day.items.length ? Math.round((doneCount / day.items.length) * 100) : 0;
+        document.getElementById("progressBar").style.width = `${pct}%`;
+        document.getElementById("progressText").textContent = `${doneCount} of ${day.items.length} exercises completed (${pct}%)`;
+      }
+
+      // Disclaimer Gate Logic
+      const gate = document.getElementById("disclaimerGate");
+      const check = document.getElementById("acceptDisclaimerCheck");
+      const enterBtn = document.getElementById("enterAppBtn");
+
+      if (!state.acceptedDisclaimer) gate.classList.remove("hidden");
+      check.addEventListener("change", () => { enterBtn.disabled = !check.checked; });
+      enterBtn.addEventListener("click", () => {
+        state.acceptedDisclaimer = true;
+        saveState();
+        gate.classList.add("hidden");
+      });
+
+      document.getElementById("resetGateBtn").addEventListener("click", () => {
+        check.checked = false;
+        enterBtn.disabled = true;
+        gate.classList.remove("hidden");
+      });
+
+      // Delegated Event Handlers
+      document.addEventListener("click", (e) => {
+        const splitBtn = e.target.closest("[data-split]");
+        if (splitBtn) {
+          state.split = splitBtn.dataset.split;
+          saveState();
+          renderChips();
+          return;
+        }
+        const exBtn = e.target.closest("[data-exclude]");
+        if (exBtn) {
+          const id = exBtn.dataset.exclude;
+          state.excluded = state.excluded.includes(id)
+            ? state.excluded.filter(x => x !== id)
+            : [...state.excluded, id];
+          saveState();
+          renderChips();
+          return;
+        }
+        const eqBtn = e.target.closest("[data-equip]");
+        if (eqBtn) {
+          const id = eqBtn.dataset.equip;
+          state.equipment = state.equipment.includes(id)
+            ? state.equipment.filter(x => x !== id)
+            : [...state.equipment, id];
+          saveState();
+          renderChips();
+          return;
+        }
+        const dayBtn = e.target.closest("[data-day]");
+        if (dayBtn) {
+          state.activeDay = Number(dayBtn.dataset.day);
+          saveState();
+          renderRoutine();
+          return;
+        }
+        const swapBtn = e.target.closest("[data-swap]");
+        if (swapBtn) {
+          swapExercise(state.activeDay, Number(swapBtn.dataset.swap));
+          return;
+        }
+        const doneBtn = e.target.closest("[data-done]");
+        if (doneBtn) {
+          const key = doneBtn.dataset.done;
+          const prev = state.logs[key] || { weight: "", reps: "", comfort: "4", done: false };
+          state.logs[key] = { ...prev, done: !prev.done };
+          saveState();
+          renderRoutine();
+          return;
+        }
+      });
+
+      document.addEventListener("input", (e) => {
+        const el = e.target.closest("[data-log]");
+        if (!el) return;
+        const key = el.dataset.log;
+        const field = el.dataset.field;
+        state.logs[key] = { ...(state.logs[key] || { weight: "", reps: "", comfort: "4", done: false }), [field]: el.value };
+        saveState();
+      });
+
+      document.getElementById("generateBtn").addEventListener("click", generateRoutine);
+
+      document.getElementById("exportBtn").addEventListener("click", () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "liftfilter-backup.json";
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      renderChips();
+      if (state.routine) renderRoutine();
+    })();
+  </script>
+</body>
+</html>
